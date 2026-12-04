@@ -1,0 +1,38 @@
+version: 0.2
+
+env:
+  variables:
+    VERSION: 0.0.0
+    GITHUB_TOKEN: ""
+  git-credential-helper: yes
+
+phases:
+  install:
+    runtime-versions:
+      dotnet: 10.0
+    commands:
+      - "curl -s -qL -o /usr/bin/jq https://https.naturalgateways.com/apps/jq"
+      - "chmod +x /usr/bin/jq"
+  build:
+    commands:
+      - aws codeartifact login --tool dotnet --repository NaturalLibs --domain natural-libs --domain-owner 582929002414 --region ap-southeast-2
+      - dotnet publish --configuration Release --framework net10.0 --runtime linux-x64 --self-contained false -p:PublishReadyToRun=true --output build dotnet/SteamRankings.ApiLambdas/SteamRankings.ApiLambdas.csproj
+      - ls -l build
+      - rm build/SteamRankings.ApiLambdas.pdb
+      - rm build/SteamRankings.ApiServices.pdb
+      - rm build/SteamRankings.CommonLib.pdb
+  post_build:
+    commands:
+      # Configure git with the token for authentication
+      - git config user.email "caanon.fodda@gmail.com"
+      - git config user.name "CodeBuild"
+      - git remote set-url origin https://x-access-token:${GITHUB_TOKEN}@github.com/NaturalGateways/SteamRankings.git
+      
+      # Create and push the tag
+      - git tag "apibuilds/$VERSION"
+      - git push origin --tags
+artifacts:
+  files:
+    - build/*
+  name: $VERSION.zip
+  discard-paths: yes
