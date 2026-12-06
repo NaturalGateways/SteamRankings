@@ -1,0 +1,464 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Creates the serverless resources for the Steam Rankings project.",
+  "Parameters": {
+    "Environment": {
+      "Description": "Name of the environment to use to identify resources.",
+      "Type": "String"
+    },
+    "EnvironmentLower": {
+      "Description": "Name of the environment as lowercase.",
+      "Type": "String"
+    },
+    "ApiBuildFilename": {
+      "Description": "The filename of the API build.",
+      "Type": "String"
+    }
+  },
+  "Resources": {
+    "CloudwatchLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "Description": "Log Group for the API to log to.",
+        "LogGroupName": {
+          "Fn::Join": [
+            "",
+            [
+              "/steamrankings/",
+              {
+                "Ref": "EnvironmentLower"
+              }
+            ]
+          ]
+        }
+      }
+    },
+    "CloudwatchLogStreamUsage": {
+      "DependsOn": [
+        "CloudwatchLogGroup"
+      ],
+      "Type": "AWS::Logs::LogStream",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Join": [
+            "",
+            [
+              "/steamrankings/",
+              {
+                "Ref": "EnvironmentLower"
+              }
+            ]
+          ]
+        },
+        "LogStreamName": "Usage"
+      }
+    },
+    "ApiGatewayApi": {
+      "Type": "AWS::ApiGateway::RestApi",
+      "Properties": {
+        "Description": "API Gateway to provide a RESTful interface.",
+        "Name": {
+          "Fn::Join": [
+            "-",
+            [
+              "SteamRankings",
+              {
+                "Ref": "Environment"
+              }
+            ]
+          ]
+        },
+        "EndpointConfiguration": {
+          "Types": [
+            "REGIONAL"
+          ]
+        }
+      }
+    },
+    "ApiGatewayAnonResource": {
+      "DependsOn": [
+        "ApiGatewayApi"
+      ],
+      "Type": "AWS::ApiGateway::Resource",
+      "Properties": {
+        "RestApiId": {
+          "Ref": "ApiGatewayApi"
+        },
+        "ParentId": {
+          "Fn::GetAtt": [
+            "ApiGatewayApi",
+            "RootResourceId"
+          ]
+        },
+        "PathPart": "anon"
+      }
+    },
+    "ApiGatewayAnonGetMethod": {
+      "DependsOn": [
+        "ApiGatewayAnonResource"
+      ],
+      "Type": "AWS::ApiGateway::Method",
+      "Properties": {
+        "AuthorizationType": "NONE",
+        "HttpMethod": "GET",
+        "Integration": {
+          "IntegrationHttpMethod": "POST",
+          "IntegrationResponses": [
+            {
+              "StatusCode": 200,
+              "ResponseParameters": {
+                "method.response.header.Access-Control-Allow-Origin": "'*'"
+              },
+              "ResponseTemplates": {
+                "application/json": ""
+              }
+            }
+          ],
+          "PassthroughBehavior": "NEVER",
+          "RequestTemplates": {
+            "application/json": "#set($queryString = $input.params().querystring){\"Payload\":{\"RequestType\":\"$util.escapeJavaScript($queryString.get('RequestType'))\"}}"
+          },
+          "Type": "AWS",
+          "Uri": {
+            "Fn::Join": [
+              "",
+              [
+                "arn:aws:apigateway:ap-southeast-2:lambda:path/2015-03-31/functions/",
+                {
+                  "Fn::GetAtt": [
+                    "ApiHandlerLambda",
+                    "Arn"
+                  ]
+                },
+                "/invocations"
+              ]
+            ]
+          }
+        },
+        "MethodResponses": [
+          {
+            "ResponseModels": {
+              "application/json": "Empty"
+            },
+            "ResponseParameters": {
+              "method.response.header.Access-Control-Allow-Origin": false
+            },
+            "StatusCode": 200
+          }
+        ],
+        "ResourceId": {
+          "Ref": "ApiGatewayAnonResource"
+        },
+        "RestApiId": {
+          "Ref": "ApiGatewayApi"
+        }
+      }
+    },
+    "ApiGatewayAnonPostMethod": {
+      "DependsOn": [
+        "ApiGatewayAnonResource"
+      ],
+      "Type": "AWS::ApiGateway::Method",
+      "Properties": {
+        "AuthorizationType": "NONE",
+        "HttpMethod": "POST",
+        "Integration": {
+          "IntegrationHttpMethod": "POST",
+          "IntegrationResponses": [
+            {
+              "StatusCode": 200,
+              "ResponseParameters": {
+                "method.response.header.Access-Control-Allow-Origin": "'*'"
+              },
+              "ResponseTemplates": {
+                "application/json": ""
+              }
+            }
+          ],
+          "PassthroughBehavior": "NEVER",
+          "RequestTemplates": {
+            "application/json": "{\"Payload\":$input.json('$')}"
+          },
+          "Type": "AWS",
+          "Uri": {
+            "Fn::Join": [
+              "",
+              [
+                "arn:aws:apigateway:ap-southeast-2:lambda:path/2015-03-31/functions/",
+                {
+                  "Fn::GetAtt": [
+                    "ApiHandlerLambda",
+                    "Arn"
+                  ]
+                },
+                "/invocations"
+              ]
+            ]
+          }
+        },
+        "MethodResponses": [
+          {
+            "ResponseModels": {
+              "application/json": "Empty"
+            },
+            "ResponseParameters": {
+              "method.response.header.Access-Control-Allow-Origin": false
+            },
+            "StatusCode": 200
+          }
+        ],
+        "ResourceId": {
+          "Ref": "ApiGatewayAnonResource"
+        },
+        "RestApiId": {
+          "Ref": "ApiGatewayApi"
+        }
+      }
+    },
+    "ApiGatewayAnonOptionsMethod": {
+      "DependsOn": [
+        "ApiGatewayAnonResource"
+      ],
+      "Type": "AWS::ApiGateway::Method",
+      "Properties": {
+        "AuthorizationType": "NONE",
+        "HttpMethod": "OPTIONS",
+        "Integration": {
+          "IntegrationResponses": [
+            {
+              "StatusCode": 200,
+              "ResponseParameters": {
+                "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
+                "method.response.header.Access-Control-Allow-Methods": "'GET,OPTIONS'",
+                "method.response.header.Access-Control-Allow-Origin": "'*'"
+              },
+              "ResponseTemplates": {
+                "application/json": ""
+              }
+            }
+          ],
+          "PassthroughBehavior": "WHEN_NO_MATCH",
+          "RequestTemplates": {
+            "application/json": "{\"statusCode\": 200}"
+          },
+          "Type": "MOCK"
+        },
+        "MethodResponses": [
+          {
+            "ResponseModels": {
+              "application/json": "Empty"
+            },
+            "ResponseParameters": {
+              "method.response.header.Access-Control-Allow-Headers": false,
+              "method.response.header.Access-Control-Allow-Methods": false,
+              "method.response.header.Access-Control-Allow-Origin": false
+            },
+            "StatusCode": 200
+          }
+        ],
+        "ResourceId": {
+          "Ref": "ApiGatewayAnonResource"
+        },
+        "RestApiId": {
+          "Ref": "ApiGatewayApi"
+        }
+      }
+    },
+    "ApiGatewayDeployment": {
+      "DependsOn": [
+        "ApiGatewayAnonGetMethod",
+        "ApiGatewayAnonPostMethod",
+        "ApiGatewayAnonOptionsMethod"
+      ],
+      "Type": "AWS::ApiGateway::Deployment",
+      "Properties": {
+        "Description": "Deployment for the stage.",
+        "RestApiId": {
+          "Ref": "ApiGatewayApi"
+        },
+        "StageName": "LATEST"
+      }
+    },
+    "ApiHandlerLambdaPolicy": {
+      "Type": "AWS::IAM::Policy",
+      "Properties": {
+        "PolicyName": "SteamRankingsApiLambdaPolicy",
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "ItemDataDynamoDbAccess",
+              "Effect": "Allow",
+              "Action": [
+                "dynamodb:GetItem",
+                "dynamodb:Scan",
+                "dynamodb:Query"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "DynamicTableData",
+                  "Arn"
+                ]
+              }
+            },
+            {
+              "Sid": "CloudWatchAccess",
+              "Effect": "Allow",
+              "Action": [
+                "logs:DescribeLogGroups",
+                "logs:PutLogEvents",
+                "logs:CreateLogStream",
+                "logs:DescribeLogStreams"
+              ],
+              "Resource":{
+	        "Fn::GetAtt": [
+		 "CloudwatchLogGroup",
+		 "Arn"
+                ]
+	      }
+            }
+          ]
+        },
+        "Roles": [
+          {
+            "Ref": "ApiHandlerLambdaRole"
+          }
+        ]
+      }
+    },
+    "ApiHandlerLambdaRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": [
+                  "lambda.amazonaws.com"
+                ]
+              },
+              "Action": [
+                "sts:AssumeRole"
+              ]
+            }
+          ]
+        },
+        "Description": "Role for the API Lambda.",
+        "Path": "/",
+        "Tags": [
+          {
+            "Key": "Project",
+            "Value": "SteamRankings"
+          },
+          {
+            "Key": "Environment",
+            "Value": {
+              "Ref": "Environment"
+            }
+          }
+        ]
+      }
+    },
+    "ApiHandlerLambdaPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:invokeFunction",
+        "FunctionName": {
+          "Fn::GetAtt": [
+            "ApiHandlerLambda",
+            "Arn"
+          ]
+        },
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:aws:execute-api:ap-southeast-2:",
+              {
+                "Ref": "AWS::AccountId"
+              },
+              ":",
+              {
+                "Ref": "ApiGatewayApi"
+              },
+              "/*"
+            ]
+          ]
+        }
+      }
+    },
+    "ApiHandlerLambda": {
+      "DependsOn": [
+        "CloudwatchLogGroup"
+      ],
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Description": "Lambda to process API requests.",
+        "Code": {
+          "S3Bucket": "steam-rankings",
+          "S3Key": {
+            "Fn::Join": [
+              "/",
+              [
+                "apibuilds",
+                {
+                  "Ref": "ApiBuildFilename"
+                }
+              ]
+            ]
+          }
+        },
+        "Environment": {
+          "Variables": {
+            "Environment": {
+              "Ref": "Environment"
+            },
+            "DbTableData": {
+              "Ref": "DynamicTableData"
+            }
+          }
+        },
+        "Handler": "SteamRankings.ApiLambdas::SteamRankings.ApiLambdas.Function::FunctionHandler",
+        "MemorySize": 512,
+        "Role": {
+          "Fn::GetAtt": [
+            "ApiHandlerLambdaRole",
+            "Arn"
+          ]
+        },
+        "Role": "arn:aws:iam::582929002414:role/LambdaExecution",
+        "Runtime": "dotnet10",
+        "Timeout": 15
+      }
+    },
+    "DynamicTableData": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "PartId",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "SortId",
+            "AttributeType": "S"
+          }
+        ],
+        "BillingMode": "PAY_PER_REQUEST",
+        "KeySchema": [
+          {
+            "AttributeName": "PartId",
+            "KeyType": "HASH"
+          },
+          {
+            "AttributeName": "SortId",
+            "KeyType": "RANGE"
+          }
+        ]
+      }
+    }
+  }
+}

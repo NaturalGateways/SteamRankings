@@ -9,21 +9,28 @@ namespace SteamRankings.LambdaDtos
         public static ApiDtos.ApiRequestDto ConvertRequest(LambdaRequestDto lambdaDto)
         {
             // Convert enum
-            if (string.IsNullOrEmpty(lambdaDto.RequestType))
+            LambdaRequestPayloadDto requestPayload = lambdaDto?.Payload;
+            if (requestPayload == null)
+            {
+                throw new ArgumentException("Request is missing payload.");
+            }
+
+            // Convert enum
+            if (string.IsNullOrEmpty(requestPayload.RequestType))
             {
                 throw new ArgumentException("Request type must be valid.");
             }
             ApiDtos.ApiRequestType requestType = ApiDtos.ApiRequestType.PickLineupItems;
-            if (Enum.TryParse<ApiDtos.ApiRequestType>(lambdaDto.RequestType, out requestType) == false)
+            if (Enum.TryParse<ApiDtos.ApiRequestType>(requestPayload.RequestType, out requestType) == false)
             {
-                throw new ArgumentException("Unrecognised request type: " + lambdaDto.RequestType);
+                throw new ArgumentException("Unrecognised request type: " + requestPayload.RequestType);
             }
 
             // Return
             return new ApiDtos.ApiRequestDto
             {
                 RequestType = requestType,
-                PayloadJson = lambdaDto.PayloadJson
+                PayloadJson = requestPayload.PayloadJson
             };
         }
     }
